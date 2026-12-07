@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -152,5 +156,52 @@ func TestGeneratingMakesNoNetworkCalls(t *testing.T) {
 	}
 	if code, _, _ := runCLI(t, "20\n1\nhigh\nsafe\nn\nq\n", "-i"); code != 0 {
 		t.Fatalf("interactive exit %d", code)
+	}
+}
+
+// A server (or proxy) can put anything in the status line's reason phrase.
+// None of it may reach the terminal: only the status number is printed.
+func TestCheckUpdateIgnoresStatusReason(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				_, _ = bufio.NewReader(c).ReadString('\n')
+				_, _ = io.WriteString(c, "HTTP/1.1 502 \x1b]0;pwned\x07 Bad\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+			}(c)
+		}
+	}()
+	old := latestReleaseURL
+	latestReleaseURL = "http://" + ln.Addr().String()
+	t.Cleanup(func() { latestReleaseURL = old })
+
+	var out, errOut bytes.Buffer
+	if code := checkUpdate(&out, &errOut, http.DefaultClient); code != 1 {
+		t.Fatalf("exit %d, want 1", code)
+	}
+	got := errOut.String()
+	if !strings.Contains(got, "HTTP 502") || strings.ContainsAny(got, "\x1b\x07") || strings.Contains(got, "pwned") {
+		t.Errorf("stderr = %q", got)
+	}
+}
+
+func TestFailStripsControlCharacters(t *testing.T) {
+	var buf bytes.Buffer
+	fail(&buf, errors.New("proxy said \x1b[2Jhi‮gnp.exe\r\nfake line"))
+	got := buf.String()
+	if strings.ContainsAny(strings.TrimSuffix(got, "\n"), "\x1b‮\r\n") {
+		t.Errorf("fail wrote %q", got)
+	}
+	if !strings.HasPrefix(got, "passgen: proxy said ") || !strings.HasSuffix(got, "fake line\n") {
+		t.Errorf("fail wrote %q", got)
 	}
 }

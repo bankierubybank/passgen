@@ -50,7 +50,9 @@ func fetchLatest(client *http.Client) (release, error) {
 	case resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests:
 		return r, errors.New("GitHub API rate limit hit, try again later")
 	case resp.StatusCode != http.StatusOK:
-		return r, fmt.Errorf("GitHub API returned %s", resp.Status)
+		// Only the number: the reason phrase after it is whatever the server
+		// (or a proxy) sent, and could carry terminal escape codes.
+		return r, fmt.Errorf("GitHub API returned HTTP %d", resp.StatusCode)
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&r); err != nil {
 		return r, fmt.Errorf("bad response from GitHub: %w", err)

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"unicode"
 )
 
 // version is set at build time: -ldflags "-X main.version=v1.2.3".
@@ -206,8 +207,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 func fail(stderr io.Writer, err error) int {
-	fmt.Fprintf(stderr, "passgen: %v\n", err)
+	fmt.Fprintf(stderr, "passgen: %s\n", printable(err.Error()))
 	return 1
+}
+
+// printable replaces control and other non-printing characters (including
+// ESC and bidi overrides) with U+FFFD. Error text can quote what a network
+// peer or proxy sent, and must not be able to drive the terminal.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == ' ' || unicode.IsGraphic(r) {
+			return r
+		}
+		return '\uFFFD'
+	}, s)
 }
 
 func printUsage(w io.Writer) {

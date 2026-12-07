@@ -1,4 +1,24 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+
+# VERSION is pasted unquoted into shell commands below, so allow only the
+# characters a version or git describe string uses. Check the raw text: a
+# VERSION from the command line or environment is expanded by make itself,
+# so $(shell ...) in it would run before any recipe.
+ifeq ($(origin VERSION),file)
+VERSION_RAW := $(VERSION)
+else
+VERSION_RAW := $(value VERSION)
+endif
+VERSION_OK_CHARS := 0 1 2 3 4 5 6 7 8 9 a b c d e f g h i j k l m n o p q r s t u v w x y z \
+	A B C D E F G H I J K L M N O P Q R S T U V W X Y Z . _ + -
+strip-chars = $(if $(2),$(call strip-chars,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+ifneq ($(words $(VERSION_RAW)),1)
+$(error VERSION must be one word of letters, digits, ".", "_", "+" or "-")
+endif
+ifneq ($(call strip-chars,$(VERSION_RAW),$(VERSION_OK_CHARS)),)
+$(error VERSION must be one word of letters, digits, ".", "_", "+" or "-")
+endif
+
 LDFLAGS := -s -w -X main.version=$(VERSION)
 PLATFORMS := darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64 freebsd/amd64
 

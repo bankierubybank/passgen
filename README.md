@@ -56,15 +56,17 @@ shasum -a 256 -c checksums.txt --ignore-missing
 **Build provenance (stronger).** Every release archive has a signed [GitHub attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) proving it was built by this repo's release workflow, from a specific commit, on GitHub's servers. It wasn't built on someone's laptop or altered afterwards. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify passgen_v0.2.2_darwin_arm64.tar.gz -R bankierubybank/passgen
+gh attestation verify passgen_v0.2.2_darwin_arm64.tar.gz -R bankierubybank/passgen \
+  --signer-workflow bankierubybank/passgen/.github/workflows/release.yml
 ```
 
-A passing check prints `✓ Verification succeeded!` along with the workflow and commit that built the file. Releases from v0.2.2 onward have attestations.
+A passing check prints `✓ Verification succeeded!` along with the workflow and commit that built the file. `--signer-workflow` makes sure it was the release workflow that built it, not some other workflow in the repo. Releases from v0.2.2 onward have attestations.
 
 From v0.3.1 on, the signed attestation is also a release file, `passgen_<version>.intoto.jsonl`, so you can verify without asking GitHub for it:
 
 ```sh
 gh attestation verify passgen_v0.3.1_darwin_arm64.tar.gz -R bankierubybank/passgen \
+  --signer-workflow bankierubybank/passgen/.github/workflows/release.yml \
   --bundle passgen_v0.3.1.intoto.jsonl
 ```
 
