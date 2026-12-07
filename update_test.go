@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -162,7 +163,7 @@ func TestGeneratingMakesNoNetworkCalls(t *testing.T) {
 // A server (or proxy) can put anything in the status line's reason phrase.
 // None of it may reach the terminal: only the status number is printed.
 func TestCheckUpdateIgnoresStatusReason(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,9 +197,9 @@ func TestCheckUpdateIgnoresStatusReason(t *testing.T) {
 
 func TestFailStripsControlCharacters(t *testing.T) {
 	var buf bytes.Buffer
-	fail(&buf, errors.New("proxy said \x1b[2Jhi‮gnp.exe\r\nfake line"))
+	fail(&buf, errors.New("proxy said \x1b[2Jhi\u202egnp.exe\r\nfake line"))
 	got := buf.String()
-	if strings.ContainsAny(strings.TrimSuffix(got, "\n"), "\x1b‮\r\n") {
+	if strings.ContainsAny(strings.TrimSuffix(got, "\n"), "\x1b\u202e\r\n") {
 		t.Errorf("fail wrote %q", got)
 	}
 	if !strings.HasPrefix(got, "passgen: proxy said ") || !strings.HasSuffix(got, "fake line\n") {
