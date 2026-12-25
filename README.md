@@ -62,7 +62,7 @@ gh attestation verify passgen_v0.2.2_darwin_arm64.tar.gz -R bankierubybank/passg
 
 A passing check prints `✓ Verification succeeded!` along with the workflow and commit that built the file. `--signer-workflow` makes sure it was the release workflow that built it, not some other workflow in the repo. Releases from v0.2.2 onward have attestations.
 
-From v0.3.1 on, the signed attestation is also a release file, `passgen_<version>.intoto.jsonl`, so you can verify without asking GitHub for it:
+From v0.2.2 on, the signed attestation is also a release file, `passgen_<version>.intoto.jsonl`, so you can verify without asking GitHub for it:
 
 ```sh
 gh attestation verify passgen_v0.3.1_darwin_arm64.tar.gz -R bankierubybank/passgen \
